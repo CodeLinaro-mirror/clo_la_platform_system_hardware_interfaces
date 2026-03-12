@@ -80,6 +80,9 @@ class WakeLockEntryList {
 
     void getKernelWakelockStats(int wakeLockInfoFieldBitMask,
                                 std::vector<WakeLockInfo>* aidl_return) const;
+    bool getKernelWakelockStatsBpf(std::vector<WakeLockInfo>* aidl_return) const;
+    void getKernelWakelockStatsSysfs(int wakeLockInfoFieldBitMask,
+                                     std::vector<WakeLockInfo>* aidl_return) const;
 
     // Hash for WakeLockEntry key (pair<std::string, int>)
     struct LockHash {
@@ -92,6 +95,9 @@ class WakeLockEntryList {
 
     size_t mCapacity;
     unique_fd mKernelWakelockStatsFd;
+    mutable unique_fd mKernelWakelockStatsBpfProgFd;
+    mutable unique_fd mKernelWakelockStatsBpfMapFd;
+    mutable std::once_flag mInitStatsModeFlag;
 
     class FdWithMutex {
        public:

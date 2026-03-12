@@ -19,8 +19,13 @@
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/parseint.h>
+#include <cerrno>
 #include <android-base/stringprintf.h>
 #include <android/system/suspend/internal/ISuspendControlServiceInternal.h>
+#include <android_bpfprogs_flags.h>
+#include <bpf/bpf.h>
+#include <bpf/libbpf.h>
+#include <bpf_wakeupsource.h>
 #include <suspend_service_flags.h>
 
 #include <iomanip>
@@ -31,6 +36,7 @@ using android::base::Readlink;
 using android::base::StringPrintf;
 using suspend_service::flags::fast_kernel_wakelock_reporting;
 using suspend_service::flags::fast_kernel_wakelock_reporting_v2;
+using android::bpfprogs::flags::use_bpf_wakeup_sources;
 
 using ISCSI = ::android::system::suspend::internal::ISuspendControlServiceInternal;
 
@@ -40,6 +46,33 @@ namespace suspend {
 namespace V1_0 {
 
 namespace {
+
+constexpr int64_t NS_PER_MS = 1000000LL;
+
+static int consume_ws_callback(void *ctx, void *data, size_t data_size) {
+    auto* aidl_return = static_cast<std::vector<WakeLockInfo>*>(ctx);
+    auto* event = static_cast<wakeup_event_t*>(data);
+
+    if (data_size < sizeof(wakeup_event_t)) return 1;
+
+    WakeLockInfo info;
+    info.name = std::string(event->name);
+    info.activeCount = event->active_count;
+    info.lastChange = event->last_time_ns / NS_PER_MS;
+    info.maxTime = event->max_time_ns / NS_PER_MS;
+    info.totalTime = event->total_time_ns / NS_PER_MS;
+    info.isActive = event->active_time_ns > 0;
+    info.activeTime = event->active_time_ns / NS_PER_MS;
+    info.isKernelWakelock = true;
+    info.pid = -1;
+    info.eventCount = event->event_count;
+    info.expireCount = event->expire_count;
+    info.preventSuspendTime = event->prevent_sleep_time_ns / NS_PER_MS;
+    info.wakeupCount = event->wakeup_count;
+
+    aidl_return->emplace_back(std::move(info));
+    return 0;
+}
 
 struct BitAndFilename {
     int32_t bit;
@@ -567,6 +600,73 @@ WakeLockInfo WakeLockEntryList::createKernelEntry(ScratchSpace* ss, int wakeLock
 
 void WakeLockEntryList::getKernelWakelockStats(int wakeLockInfoFieldBitMask,
                                                std::vector<WakeLockInfo>* aidl_return) const {
+    // Always attempt BPF first. If BPF is unsupported or fails, we fall back to sysfs
+    size_t initial_size = aidl_return->size();
+    if (!getKernelWakelockStatsBpf(aidl_return)) {
+        PLOG(WARNING) << "BPF wakelock stats failed, falling back to sysfs";
+        aidl_return->resize(initial_size);
+        getKernelWakelockStatsSysfs(wakeLockInfoFieldBitMask, aidl_return);
+    }
+}
+
+bool WakeLockEntryList::getKernelWakelockStatsBpf(std::vector<WakeLockInfo>* aidl_return) const {
+    constexpr const char* BPF_PROG_PATH =
+        "/sys/fs/bpf/wakeupsources/prog_wakeupsourcesIter_iterate_wakeupsources";
+    constexpr const char* BPF_MAP_PATH = "/sys/fs/bpf/wakeupsources/map_wakeupsourcesIter_rb";
+    static bool useWakelockStatsBpf;
+
+    std::call_once(mInitStatsModeFlag, [this]() {
+        useWakelockStatsBpf = (use_bpf_wakeup_sources() && access(BPF_PROG_PATH, R_OK) == 0 &&
+                               access(BPF_MAP_PATH, R_OK | W_OK) == 0);
+        if (useWakelockStatsBpf) {
+            struct bpf_obj_get_opts opts = {
+                .sz = sizeof(struct bpf_obj_get_opts), .file_flags = BPF_F_RDONLY, .path_fd = 0};
+
+            mKernelWakelockStatsBpfProgFd.reset(bpf_obj_get_opts(BPF_PROG_PATH, &opts));
+            if (mKernelWakelockStatsBpfProgFd < 0) {
+                PLOG(ERROR) << "bpf_obj_get failed for " << BPF_PROG_PATH;
+                useWakelockStatsBpf = false;
+            }
+
+            mKernelWakelockStatsBpfMapFd.reset(bpf_obj_get(BPF_MAP_PATH));
+            if (mKernelWakelockStatsBpfMapFd < 0) {
+                PLOG(ERROR) << "bpf_obj_get failed for " << BPF_MAP_PATH;
+                useWakelockStatsBpf = false;
+            }
+        }
+    });
+
+    if (!useWakelockStatsBpf) {
+        return false;
+    }
+
+    struct ring_buffer* rb = ring_buffer__new(mKernelWakelockStatsBpfMapFd.get(),
+        consume_ws_callback, aidl_return, nullptr);
+    if (!rb) {
+        PLOG(ERROR) << "BPF wakeup sources failed during ring_buffer__new";
+        return false;
+    }
+
+    DECLARE_LIBBPF_OPTS(bpf_test_run_opts, test_opts);
+    int ret = bpf_prog_test_run_opts(mKernelWakelockStatsBpfProgFd.get(), &test_opts);
+
+    if (ret == 0) {
+        ret = ring_buffer__consume(rb);
+        if (ret < 0) {
+            errno = -ret;
+            PLOG(ERROR) << "BPF wakeup sources ringbuf consume failed";
+        }
+    } else {
+        errno = -static_cast<int>(test_opts.retval);
+        PLOG(ERROR) << "BPF wakeup sources program failed";
+    }
+
+    ring_buffer__free(rb);
+    return (ret >= 0);
+}
+
+void WakeLockEntryList::getKernelWakelockStatsSysfs(int wakeLockInfoFieldBitMask,
+                                                    std::vector<WakeLockInfo>* aidl_return) const {
     std::unique_ptr<DIR, decltype(&closedir)> dp(fdopendir(dup(mKernelWakelockStatsFd.get())),
                                                  &closedir);
     if (dp) {
