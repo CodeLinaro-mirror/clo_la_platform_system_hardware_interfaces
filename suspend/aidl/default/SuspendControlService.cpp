@@ -387,7 +387,7 @@ status_t SuspendControlServiceInternal::dump(int fd, const Vector<String16>& arg
 
     if (opts & OPT_KERNEL_SUSPENDS) {
         Result<SuspendStats> res = suspendService->getSuspendStats();
-        if (!res.ok()) {
+        if (!res.has_value()) {
             LOG(ERROR) << "SuspendControlService: " << res.error().message();
             return OK;
         }
