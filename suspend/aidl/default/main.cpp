@@ -137,7 +137,10 @@ int main() {
 
     sp<SuspendControlServiceInternal> suspendControlInternal = new SuspendControlServiceInternal();
     controlStatus = android::defaultServiceManager()->addService(
-        String16("suspend_control_internal"), suspendControlInternal);
+        String16("suspend_control_internal"),
+        suspendControlInternal,
+        false,    // allowIsolated
+        android::IServiceManager::DUMP_FLAG_PRIORITY_HIGH);
     if (controlStatus != android::OK) {
         LOG(FATAL) << "Unable to register suspend_control_internal service: " << controlStatus;
     }
