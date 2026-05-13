@@ -32,6 +32,7 @@ union AudioPolicyForceUse {
         BT_SCO,
         BT_BLE,
         WIRED_ACCESSORY,
+        BT_ASHA,
     }
     @Backing(type="byte")
     @VintfStability

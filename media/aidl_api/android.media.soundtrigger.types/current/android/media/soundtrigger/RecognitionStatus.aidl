@@ -35,7 +35,7 @@ package android.media.soundtrigger;
 /* @hide */
 @Backing(type="int") @VintfStability
 enum RecognitionStatus {
-  INVALID = -1,
+  INVALID = (-1) /* -1 */,
   SUCCESS = 0,
   ABORTED = 1,
   FAILURE = 2,

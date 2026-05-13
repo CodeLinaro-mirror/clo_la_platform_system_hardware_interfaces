@@ -64,6 +64,36 @@ soong_config_module_type {
 }
 
 soong_config_module_type {
+    name: "host_supported_from_fcm_version_cc_defaults",
+    module_type: "cc_defaults",
+    config_namespace: "audio_hal",
+    variables: ["fcm_version"],
+    properties: [
+        "host_supported",
+    ],
+}
+
+// Some modules are 'vendor_available' and thus not 'host_supported'
+// due to system/latest dependencies split. However, some of them
+// are used by 'vendor_available' + 'host_supported' modules. Such
+// dependencies also need to be made 'host_supported' but only when
+// the product sets `fcm_version == SYSTEM' (because in that case both
+// system and latest are the same version).
+host_supported_from_fcm_version_cc_defaults {
+    name: "host_supported_when_fcm_version_is_system_cc_defaults",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                host_supported: true,
+            },
+            conditions_default: {
+                host_supported: false,
+            },
+        },
+    },
+}
+
+soong_config_module_type {
     name: "vendor_audio_hal_version_rust_defaults",
     module_type: "rust_defaults",
     config_namespace: "audio_hal",
@@ -228,10 +258,11 @@ aidl_interface {
             imports: [],
         },
 
-        // IMPORTANT: Update latest_android_media_audio_common_types every time
+        // IMPORTANT: Update 'system_android_media_audio_common_types' and
+        // add entries into 'vendor_audio_hal_version_defaults' every time
         // you add the latest frozen version to versions_with_info
     ],
-    frozen: true,
+    frozen: false,
 
 }
 
@@ -240,7 +271,8 @@ aidl_interface {
 // or latest_android_media_audio_common_types_... defaults for vendor modules instead.
 latest_android_media_audio_common_types = "android.media.audio.common.types-V5"
 // Note: This should always be one version ahead of the last frozen version
-system_android_media_audio_common_types = "android.media.audio.common.types-V5"
+system_android_media_audio_common_types = "android.media.audio.common.types-V6"
+system_android_media_audio_common_types_symbol = "ANDROID_MEDIA_AUDIO_COMMON_TYPES_V6"
 
 // Modules that depend on android.media.audio.common.types directly can include
 // the following ..._defaults to avoid explicitly managing dependency versions
@@ -318,77 +350,158 @@ aidl_interface_defaults {
     ],
 }
 
-cc_defaults {
-    name: "latest_android_media_audio_common_types_cpp_shared",
-    shared_libs: [
-        latest_android_media_audio_common_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_common_types_cpp_export_shared",
-    defaults: [
-        "latest_android_media_audio_common_types_cpp_shared",
-    ],
-    export_shared_lib_headers: [
-        latest_android_media_audio_common_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_common_types_cpp_static",
-    static_libs: [
-        latest_android_media_audio_common_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_common_types_cpp_export_static",
-    defaults: [
-        "latest_android_media_audio_common_types_cpp_static",
-    ],
-    export_static_lib_headers: [
-        latest_android_media_audio_common_types + "-cpp",
-    ],
-}
-
-cc_defaults {
+vendor_audio_hal_version_defaults {
     name: "latest_android_media_audio_common_types_ndk_shared",
-    shared_libs: [
-        latest_android_media_audio_common_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_common_types_ndk_static",
-    static_libs: [
-        latest_android_media_audio_common_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_common_types_cpp_target_shared",
-    target: {
-        android: {
-            shared_libs: [
-                latest_android_media_audio_common_types + "-cpp",
-            ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_common_types + "-ndk"],
+                cflags: ["-D" + system_android_media_audio_common_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.common.types-V6-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V6"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.common.types-V5-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V5"],
+            },
         },
     },
 }
 
-rust_defaults {
-    name: "latest_android_media_audio_common_types_rust",
-    rustlibs: [
-        latest_android_media_audio_common_types + "-rust",
-    ],
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_common_types_ndk_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_audio_common_types + "-ndk"],
+                cflags: ["-D" + system_android_media_audio_common_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.audio.common.types-V6-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V6"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.audio.common.types-V5-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V5"],
+            },
+        },
+    },
 }
 
-aidl_interface_defaults {
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_common_types_cpp_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_common_types + "-cpp"],
+                cflags: ["-D" + system_android_media_audio_common_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.common.types-V6-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V6"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.common.types-V5-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V5"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_common_types_cpp_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_audio_common_types + "-cpp"],
+                cflags: ["-D" + system_android_media_audio_common_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.audio.common.types-V6-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V6"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.audio.common.types-V5-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_COMMON_TYPES_V5"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_cc_export_defaults {
+    name: "latest_android_media_audio_common_types_cpp_export_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_audio_common_types + "-cpp"],
+                export_static_lib_headers: [system_android_media_audio_common_types + "-cpp"],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.audio.common.types-V6-cpp"],
+                export_static_lib_headers: ["android.media.audio.common.types-V6-cpp"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.audio.common.types-V5-cpp"],
+                export_static_lib_headers: ["android.media.audio.common.types-V5-cpp"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_cc_export_defaults {
+    name: "latest_android_media_audio_common_types_cpp_export_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_common_types + "-cpp"],
+                export_shared_lib_headers: [system_android_media_audio_common_types + "-cpp"],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.common.types-V6-cpp"],
+                export_shared_lib_headers: ["android.media.audio.common.types-V6-cpp"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.common.types-V5-cpp"],
+                export_shared_lib_headers: ["android.media.audio.common.types-V5-cpp"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_rust_defaults {
+    name: "latest_android_media_audio_common_types_rust",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                rustlibs: [system_android_media_audio_common_types + "-rust"],
+            },
+            FCM_202704: {
+                rustlibs: ["android.media.audio.common.types-V6-rust"],
+            },
+            conditions_default: {
+                rustlibs: ["android.media.audio.common.types-V5-rust"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_aidl_defaults {
     name: "latest_android_media_audio_common_types_import_interface",
-    imports: [
-        latest_android_media_audio_common_types,
-    ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                imports: [system_android_media_audio_common_types],
+            },
+            FCM_202704: {
+                imports: ["android.media.audio.common.types-V6"],
+            },
+            conditions_default: {
+                imports: ["android.media.audio.common.types-V5"],
+            },
+        },
+    },
 }
 
 aidl_interface {
@@ -449,16 +562,17 @@ aidl_interface {
         },
 
     ],
-    frozen: true,
+    frozen: false,
 
 }
 
 // DEPRECATED: Do not use directly. Will not be updated.
 // Use system_android_media_soundtrigger_types_... for system modules
-// or latest_android_media__soundtrigger_... defaults for vendor modules instead.
+// or latest_android_media_soundtrigger_... defaults for vendor modules instead.
 latest_android_media_soundtrigger_types = "android.media.soundtrigger.types-V4"
 // Note: This should always be one version ahead of the last frozen version
-system_android_media_soundtrigger_types = "android.media.soundtrigger.types-V4"
+system_android_media_soundtrigger_types = "android.media.soundtrigger.types-V5"
+system_android_media_soundtrigger_types_symbol = "ANDROID_MEDIA_SOUNDTRIGGER_TYPES_V5"
 
 cc_defaults {
     name: "system_android_media_soundtrigger_types_cpp_shared",
@@ -526,70 +640,138 @@ aidl_interface_defaults {
     ],
 }
 
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_cpp_shared",
-    shared_libs: [
-        latest_android_media_soundtrigger_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_cpp_export_shared",
-    defaults: [
-        "latest_android_media_soundtrigger_types_cpp_shared",
-    ],
-    export_shared_lib_headers: [
-        latest_android_media_soundtrigger_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_cpp_static",
-    static_libs: [
-        latest_android_media_soundtrigger_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_cpp_export_static",
-    defaults: [
-        "latest_android_media_soundtrigger_types_cpp_static",
-    ],
-    export_static_lib_headers: [
-        latest_android_media_soundtrigger_types + "-cpp",
-    ],
-}
-
-cc_defaults {
+vendor_audio_hal_version_defaults {
     name: "latest_android_media_soundtrigger_types_ndk_shared",
-    shared_libs: [
-        latest_android_media_soundtrigger_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_ndk_static",
-    static_libs: [
-        latest_android_media_soundtrigger_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_soundtrigger_types_cpp_target_shared",
-    target: {
-        android: {
-            shared_libs: [
-                latest_android_media_soundtrigger_types + "-cpp",
-            ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_soundtrigger_types + "-ndk"],
+                cflags: ["-D" + system_android_media_soundtrigger_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.soundtrigger.types-V5-ndk"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V5"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.soundtrigger.types-V4-ndk"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V4"],
+            },
         },
     },
 }
 
-aidl_interface_defaults {
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_soundtrigger_types_ndk_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_soundtrigger_types + "-ndk"],
+                cflags: ["-D" + system_android_media_soundtrigger_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.soundtrigger.types-V5-ndk"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V5"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.soundtrigger.types-V4-ndk"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V4"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_soundtrigger_types_cpp_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_soundtrigger_types + "-cpp"],
+                cflags: ["-D" + system_android_media_soundtrigger_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.soundtrigger.types-V5-cpp"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V5"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.soundtrigger.types-V4-cpp"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V4"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_cc_export_defaults {
+    name: "latest_android_media_soundtrigger_types_cpp_export_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_soundtrigger_types + "-cpp"],
+                export_shared_lib_headers: [system_android_media_soundtrigger_types + "-cpp"],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.soundtrigger.types-V5-cpp"],
+                export_shared_lib_headers: ["android.media.soundtrigger.types-V5-cpp"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.soundtrigger.types-V4-cpp"],
+                export_shared_lib_headers: ["android.media.soundtrigger.types-V4-cpp"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_soundtrigger_types_cpp_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_soundtrigger_types + "-cpp"],
+                cflags: ["-D" + system_android_media_soundtrigger_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.soundtrigger.types-V5-cpp"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V5"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.soundtrigger.types-V4-cpp"],
+                cflags: ["-DANDROID_MEDIA_SOUNDTRIGGER_TYPES_V4"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_rust_defaults {
+    name: "latest_android_media_soundtrigger_types_rust",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                rustlibs: [system_android_media_soundtrigger_types + "-rust"],
+            },
+            FCM_202704: {
+                rustlibs: ["android.media.soundtrigger.types-V5-rust"],
+            },
+            conditions_default: {
+                rustlibs: ["android.media.soundtrigger.types-V4-rust"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_aidl_defaults {
     name: "latest_android_media_soundtrigger_types_import_interface",
-    imports: [
-        latest_android_media_soundtrigger_types,
-    ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                imports: [system_android_media_soundtrigger_types],
+            },
+            FCM_202704: {
+                imports: ["android.media.soundtrigger.types-V5"],
+            },
+            conditions_default: {
+                imports: ["android.media.soundtrigger.types-V4"],
+            },
+        },
+    },
 }
 
 aidl_interface {
@@ -627,7 +809,7 @@ aidl_interface {
     imports: [
         system_android_media_audio_common_types,
     ],
-    frozen: true,
+    frozen: false,
     versions_with_info: [
         {
             version: "1",
@@ -644,10 +826,11 @@ aidl_interface {
 
 // DEPRECATED: Do not use directly. Will not be updated.
 // Use system_android_media_audio_eraser_types_... for system modules
-// or latest_android_media_audio_eraser_types_... defaults for vendor modules instead.
+// or latest_android_media_eraser_types_... defaults for vendor modules instead.
 latest_android_media_audio_eraser_types = "android.media.audio.eraser.types-V2"
 // Note: This should always be one version ahead of the last frozen version
-system_android_media_audio_eraser_types = "android.media.audio.eraser.types-V2"
+system_android_media_audio_eraser_types = "android.media.audio.eraser.types-V3"
+system_android_media_audio_eraser_types_symbol = "ANDROID_MEDIA_AUDIO_ERASER_TYPES_V3"
 
 cc_defaults {
     name: "system_android_media_audio_eraser_types_cpp_shared",
@@ -715,68 +898,136 @@ aidl_interface_defaults {
     ],
 }
 
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_cpp_shared",
-    shared_libs: [
-        latest_android_media_audio_eraser_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_cpp_export_shared",
-    defaults: [
-        "latest_android_media_audio_eraser_types_cpp_shared",
-    ],
-    export_shared_lib_headers: [
-        latest_android_media_audio_eraser_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_cpp_static",
-    static_libs: [
-        latest_android_media_audio_eraser_types + "-cpp",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_cpp_export_static",
-    defaults: [
-        "latest_android_media_audio_eraser_types_cpp_static",
-    ],
-    export_static_lib_headers: [
-        latest_android_media_audio_eraser_types + "-cpp",
-    ],
-}
-
-cc_defaults {
+vendor_audio_hal_version_defaults {
     name: "latest_android_media_audio_eraser_types_ndk_shared",
-    shared_libs: [
-        latest_android_media_audio_eraser_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_ndk_static",
-    static_libs: [
-        latest_android_media_audio_eraser_types + "-ndk",
-    ],
-}
-
-cc_defaults {
-    name: "latest_android_media_audio_eraser_types_cpp_target_shared",
-    target: {
-        android: {
-            shared_libs: [
-                latest_android_media_audio_eraser_types + "-cpp",
-            ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_eraser_types + "-ndk"],
+                cflags: ["-D" + system_android_media_audio_eraser_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.eraser.types-V3-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V3"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.eraser.types-V2-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V2"],
+            },
         },
     },
 }
 
-aidl_interface_defaults {
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_eraser_types_ndk_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_audio_eraser_types + "-ndk"],
+                cflags: ["-D" + system_android_media_audio_eraser_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.audio.eraser.types-V3-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V3"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.audio.eraser.types-V2-ndk"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V2"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_eraser_types_cpp_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_eraser_types + "-cpp"],
+                cflags: ["-D" + system_android_media_audio_eraser_types_symbol],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.eraser.types-V3-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V3"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.eraser.types-V2-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V2"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_cc_export_defaults {
+    name: "latest_android_media_audio_eraser_types_cpp_export_shared",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                shared_libs: [system_android_media_audio_eraser_types + "-cpp"],
+                export_shared_lib_headers: [system_android_media_audio_eraser_types + "-cpp"],
+            },
+            FCM_202704: {
+                shared_libs: ["android.media.audio.eraser.types-V3-cpp"],
+                export_shared_lib_headers: ["android.media.audio.eraser.types-V3-cpp"],
+            },
+            conditions_default: {
+                shared_libs: ["android.media.audio.eraser.types-V2-cpp"],
+                export_shared_lib_headers: ["android.media.audio.eraser.types-V2-cpp"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_defaults {
+    name: "latest_android_media_audio_eraser_types_cpp_static",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                static_libs: [system_android_media_audio_eraser_types + "-cpp"],
+                cflags: ["-D" + system_android_media_audio_eraser_types_symbol],
+            },
+            FCM_202704: {
+                static_libs: ["android.media.audio.eraser.types-V3-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V3"],
+            },
+            conditions_default: {
+                static_libs: ["android.media.audio.eraser.types-V2-cpp"],
+                cflags: ["-DANDROID_MEDIA_AUDIO_ERASER_TYPES_V2"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_rust_defaults {
+    name: "latest_android_media_audio_eraser_types_rust",
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                rustlibs: [system_android_media_audio_eraser_types + "-rust"],
+            },
+            FCM_202704: {
+                rustlibs: ["android.media.audio.eraser.types-V3-rust"],
+            },
+            conditions_default: {
+                rustlibs: ["android.media.audio.eraser.types-V2-rust"],
+            },
+        },
+    },
+}
+
+vendor_audio_hal_version_aidl_defaults {
     name: "latest_android_media_audio_eraser_types_import_interface",
-    imports: [
-        latest_android_media_audio_eraser_types,
-    ],
+    soong_config_variables: {
+        fcm_version: {
+            SYSTEM: {
+                imports: [system_android_media_audio_eraser_types],
+            },
+            FCM_202704: {
+                imports: ["android.media.audio.eraser.types-V3"],
+            },
+            conditions_default: {
+                imports: ["android.media.audio.eraser.types-V2"],
+            },
+        },
+    },
 }

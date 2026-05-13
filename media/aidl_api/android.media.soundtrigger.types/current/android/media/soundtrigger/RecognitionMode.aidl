@@ -35,8 +35,8 @@ package android.media.soundtrigger;
 /* @hide */
 @Backing(type="int") @VintfStability
 enum RecognitionMode {
-  VOICE_TRIGGER = 1,
-  USER_IDENTIFICATION = 2,
-  USER_AUTHENTICATION = 4,
-  GENERIC_TRIGGER = 8,
+  VOICE_TRIGGER = 0x1,
+  USER_IDENTIFICATION = 0x2,
+  USER_AUTHENTICATION = 0x4,
+  GENERIC_TRIGGER = 0x8,
 }

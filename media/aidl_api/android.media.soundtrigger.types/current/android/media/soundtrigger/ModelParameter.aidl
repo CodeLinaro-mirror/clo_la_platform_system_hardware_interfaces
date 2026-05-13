@@ -35,6 +35,6 @@ package android.media.soundtrigger;
 /* @hide */
 @Backing(type="int") @VintfStability
 enum ModelParameter {
-  INVALID = -1,
+  INVALID = (-1) /* -1 */,
   THRESHOLD_FACTOR = 0,
 }

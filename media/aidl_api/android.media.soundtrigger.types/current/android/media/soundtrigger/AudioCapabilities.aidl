@@ -35,6 +35,6 @@ package android.media.soundtrigger;
 /* @hide */
 @Backing(type="int") @VintfStability
 enum AudioCapabilities {
-  ECHO_CANCELLATION = 1,
-  NOISE_SUPPRESSION = 2,
+  ECHO_CANCELLATION = (1 << 0) /* 1 */,
+  NOISE_SUPPRESSION = (1 << 1) /* 2 */,
 }

@@ -35,7 +35,7 @@ package android.media.soundtrigger;
 /* @hide */
 @Backing(type="int") @VintfStability
 enum SoundModelType {
-  INVALID = -1,
+  INVALID = (-1) /* -1 */,
   KEYPHRASE = 0,
   GENERIC = 1,
 }
