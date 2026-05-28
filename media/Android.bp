@@ -160,12 +160,89 @@ aidl_interface {
 
 }
 
-// Note: This should always be one version ahead of the last frozen version
+// DEPRECATED: Do not use directly. Will not be updated.
+// Use system_android_media_audio_common_types_... for system modules
+// or latest_android_media_audio_common_types_... defaults for vendor modules instead.
 latest_android_media_audio_common_types = "android.media.audio.common.types-V5"
+// Note: This should always be one version ahead of the last frozen version
+system_android_media_audio_common_types = "android.media.audio.common.types-V5"
 
 // Modules that depend on android.media.audio.common.types directly can include
-// the following cc_defaults to avoid explicitly managing dependency versions
+// the following ..._defaults to avoid explicitly managing dependency versions
 // across many scattered files.
+cc_defaults {
+    name: "system_android_media_audio_common_types_cpp_shared",
+    shared_libs: [
+        system_android_media_audio_common_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_cpp_export_shared",
+    defaults: [
+        "system_android_media_audio_common_types_cpp_shared",
+    ],
+    export_shared_lib_headers: [
+        system_android_media_audio_common_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_cpp_static",
+    static_libs: [
+        system_android_media_audio_common_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_cpp_export_static",
+    defaults: [
+        "system_android_media_audio_common_types_cpp_static",
+    ],
+    export_static_lib_headers: [
+        system_android_media_audio_common_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_ndk_shared",
+    shared_libs: [
+        system_android_media_audio_common_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_ndk_static",
+    static_libs: [
+        system_android_media_audio_common_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_common_types_cpp_target_shared",
+    target: {
+        android: {
+            shared_libs: [
+                system_android_media_audio_common_types + "-cpp",
+            ],
+        },
+    },
+}
+
+rust_defaults {
+    name: "system_android_media_audio_common_types_rust",
+    rustlibs: [
+        system_android_media_audio_common_types + "-rust",
+    ],
+}
+
+aidl_interface_defaults {
+    name: "system_android_media_audio_common_types_import_interface",
+    imports: [
+        system_android_media_audio_common_types,
+    ],
+}
+
 cc_defaults {
     name: "latest_android_media_audio_common_types_cpp_shared",
     shared_libs: [
@@ -276,7 +353,7 @@ aidl_interface {
         },
     },
     imports: [
-        latest_android_media_audio_common_types,
+        system_android_media_audio_common_types,
     ],
     versions_with_info: [
         {
@@ -301,8 +378,78 @@ aidl_interface {
 
 }
 
-// Note: This should always be one version ahead of the last frozen version
+// DEPRECATED: Do not use directly. Will not be updated.
+// Use system_android_media_soundtrigger_types_... for system modules
+// or latest_android_media__soundtrigger_... defaults for vendor modules instead.
 latest_android_media_soundtrigger_types = "android.media.soundtrigger.types-V4"
+// Note: This should always be one version ahead of the last frozen version
+system_android_media_soundtrigger_types = "android.media.soundtrigger.types-V4"
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_cpp_shared",
+    shared_libs: [
+        system_android_media_soundtrigger_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_cpp_export_shared",
+    defaults: [
+        "system_android_media_soundtrigger_types_cpp_shared",
+    ],
+    export_shared_lib_headers: [
+        system_android_media_soundtrigger_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_cpp_static",
+    static_libs: [
+        system_android_media_soundtrigger_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_cpp_export_static",
+    defaults: [
+        "system_android_media_soundtrigger_types_cpp_static",
+    ],
+    export_static_lib_headers: [
+        system_android_media_soundtrigger_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_ndk_shared",
+    shared_libs: [
+        system_android_media_soundtrigger_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_ndk_static",
+    static_libs: [
+        system_android_media_soundtrigger_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_soundtrigger_types_cpp_target_shared",
+    target: {
+        android: {
+            shared_libs: [
+                system_android_media_soundtrigger_types + "-cpp",
+            ],
+        },
+    },
+}
+
+aidl_interface_defaults {
+    name: "system_android_media_soundtrigger_types_import_interface",
+    imports: [
+        system_android_media_soundtrigger_types,
+    ],
+}
 
 cc_defaults {
     name: "latest_android_media_soundtrigger_types_cpp_shared",
@@ -403,7 +550,7 @@ aidl_interface {
         },
     },
     imports: [
-        latest_android_media_audio_common_types,
+        system_android_media_audio_common_types,
     ],
     frozen: true,
     versions_with_info: [
@@ -420,8 +567,78 @@ aidl_interface {
 
 }
 
-// Note: This should always be one version ahead of the last frozen version
+// DEPRECATED: Do not use directly. Will not be updated.
+// Use system_android_media_audio_eraser_types_... for system modules
+// or latest_android_media_audio_eraser_types_... defaults for vendor modules instead.
 latest_android_media_audio_eraser_types = "android.media.audio.eraser.types-V2"
+// Note: This should always be one version ahead of the last frozen version
+system_android_media_audio_eraser_types = "android.media.audio.eraser.types-V2"
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_cpp_shared",
+    shared_libs: [
+        system_android_media_audio_eraser_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_cpp_export_shared",
+    defaults: [
+        "system_android_media_audio_eraser_types_cpp_shared",
+    ],
+    export_shared_lib_headers: [
+        system_android_media_audio_eraser_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_cpp_static",
+    static_libs: [
+        system_android_media_audio_eraser_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_cpp_export_static",
+    defaults: [
+        "system_android_media_audio_eraser_types_cpp_static",
+    ],
+    export_static_lib_headers: [
+        system_android_media_audio_eraser_types + "-cpp",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_ndk_shared",
+    shared_libs: [
+        system_android_media_audio_eraser_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_ndk_static",
+    static_libs: [
+        system_android_media_audio_eraser_types + "-ndk",
+    ],
+}
+
+cc_defaults {
+    name: "system_android_media_audio_eraser_types_cpp_target_shared",
+    target: {
+        android: {
+            shared_libs: [
+                system_android_media_audio_eraser_types + "-cpp",
+            ],
+        },
+    },
+}
+
+aidl_interface_defaults {
+    name: "system_android_media_audio_eraser_types_import_interface",
+    imports: [
+        system_android_media_audio_eraser_types,
+    ],
+}
 
 cc_defaults {
     name: "latest_android_media_audio_eraser_types_cpp_shared",
