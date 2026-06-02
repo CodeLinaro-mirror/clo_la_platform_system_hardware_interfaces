@@ -1030,7 +1030,6 @@ TEST_F(SystemSuspendTest, WakeLockStatsAcquiredReleasedInLIFOOrder) {
 class mock_bpf_flag_provider_interface : public android::bpfprogs::flags::flag_provider_interface {
    public:
     MOCK_METHOD(bool, kernel_wakelock_duration, (), (override));
-    MOCK_METHOD(bool, load_dmabuf_iterator, (), (override));
     MOCK_METHOD(bool, load_bpf_lock_contention, (), (override));
     MOCK_METHOD(bool, use_bpf_wakeup_sources, (), (override));
 };
