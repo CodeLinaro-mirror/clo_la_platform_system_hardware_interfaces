@@ -1,0 +1,7 @@
+<manifest version="1.0" type="framework">
+    <hal format="aidl">
+        <name>android.system.suspend</name>
+        <version>1</version>
+        <fqname>ISystemSuspend/default</fqname>
+    </hal>
+</manifest>

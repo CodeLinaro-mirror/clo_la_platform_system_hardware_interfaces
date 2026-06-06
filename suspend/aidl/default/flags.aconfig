@@ -1,0 +1,37 @@
+package: "suspend_service.flags"
+container: "system"
+
+flag {
+  name: "fast_kernel_wakelock_reporting"
+  namespace: "wear_frameworks"
+  description: "Controls using new codepath to speed up polling of /sys/class/wakeup for kernel wakelocks."
+  bug: "364368163"
+}
+
+flag {
+  name: "fast_kernel_wakelock_reporting_v2"
+  namespace: "wear_frameworks"
+  description: "Controls using new codepath to speed up polling of /sys/class/wakeup for kernel wakelocks."
+  bug: "424390562"
+}
+
+flag {
+  name: "suspend_backoff_observability"
+  namespace: "pixel_power_sw"
+  description: "Adds wakelocks to observe when suspend sleep delays are occurring"
+  bug: "431123280"
+}
+
+flag {
+  name: "extended_suspend_info"
+  namespace: "pixel_power_sw"
+  description: "Collects additional information about suspend state"
+  bug: "447090331"
+}
+
+flag {
+  name: "enable_pm_fs_abort"
+  namespace: "kernel_memory_management"
+  description: "Enables fs_sync abort during suspend"
+  bug: "315272811"
+}
