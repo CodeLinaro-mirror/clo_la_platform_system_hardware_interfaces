@@ -19,13 +19,22 @@ package {
 // This config variable controls the choice of audio AIDL interfaces version
 // for vendor modules (HAL implementations). If it's not set, then the version
 // corresponding to FCM 202604 is used.
+// If set to 'SYSTEM', then vendor modules are tracking the same versions
+// as system modules. This is not recommended for use by everyone, only by
+// SoC vendors that intend to stay on the "bleeging edge" of interfaces
+// (this is equivalent to the behavior prior to FCM 202704 when both
+//  vendor and system components were using 'latest_' defaults).
+//
 // In order to set it to a specific value, put the following into the product
 // or device Makefile:
 //
 // $(call soong_config_set, audio_hal, fcm_version, FCM_202704)
 soong_config_string_variable {
     name: "fcm_version",
-    values: ["FCM_202704"],
+    values: [
+        "SYSTEM",
+        "FCM_202704",
+    ],
 }
 
 soong_config_module_type {
