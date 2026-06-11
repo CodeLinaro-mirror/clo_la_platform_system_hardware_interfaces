@@ -1027,13 +1027,6 @@ TEST_F(SystemSuspendTest, WakeLockStatsAcquiredReleasedInLIFOOrder) {
     EXPECT_EQ(wlInfo.activeTime, 0);
 }
 
-class mock_bpf_flag_provider_interface : public android::bpfprogs::flags::flag_provider_interface {
-   public:
-    MOCK_METHOD(bool, kernel_wakelock_duration, (), (override));
-    MOCK_METHOD(bool, load_bpf_lock_contention, (), (override));
-    MOCK_METHOD(bool, use_bpf_wakeup_sources, (), (override));
-};
-
 class SystemSuspendSameThreadTest : public ::testing::Test {
    public:
     std::shared_ptr<IWakeLock> acquireWakeLock(const std::string& name = "TestLock") {
@@ -1244,20 +1237,15 @@ class SystemSuspendSameThreadTest : public ::testing::Test {
 
         suspendService = ndk::SharedRefBase::make<SystemSuspendAidl>(systemSuspend.get());
 
-        // Mock BPF flags package and force BPF off for all tests by default
-        auto mock_bpf_flag_provider = std::make_unique<mock_bpf_flag_provider_interface>();
-        EXPECT_CALL(*mock_bpf_flag_provider, use_bpf_wakeup_sources())
-            .WillRepeatedly(testing::Return(false));
-
-        mOldBpfProvider = std::move(android::bpfprogs::flags::provider_);
-        android::bpfprogs::flags::provider_ = std::move(mock_bpf_flag_provider);
+        // Force BPF off for all tests by default
+        android::bpfprogs::flags::use_bpf_wakeup_sources(false);
     }
 
     virtual void TearDown() override {
         systemSuspend->disableAutosuspend();
         ASSERT_TRUE(clearDirectory(kernelWakelockStatsDir.path));
         ASSERT_TRUE(clearDirectory(suspendStatsDir.path));
-        android::bpfprogs::flags::provider_ = std::move(mOldBpfProvider);
+        android::bpfprogs::flags::reset_flags();
     }
 
     sp<SystemSuspend> systemSuspend;
@@ -1268,7 +1256,6 @@ class SystemSuspendSameThreadTest : public ::testing::Test {
     unique_fd suspendStatsFd;
     TemporaryDir kernelWakelockStatsDir;
     TemporaryDir suspendStatsDir;
-    std::unique_ptr<android::bpfprogs::flags::flag_provider_interface> mOldBpfProvider;
 
     const SleepTimeConfig kSleepTimeConfig = {
         .baseSleepTime = 100ms,
@@ -2318,16 +2305,11 @@ TEST_F(SystemSuspendSameThreadTest, GetKernelWakelockStatsBpfTest) {
     constexpr const char* BPF_MAP_PATH = "/sys/fs/bpf/wakeupsources/map_wakeupsourcesIter_rb";
 
     // Re-enable BPF flags for this specific test
-    auto mock_bpf_flag_provider = std::make_unique<mock_bpf_flag_provider_interface>();
-    EXPECT_CALL(*mock_bpf_flag_provider, use_bpf_wakeup_sources())
-        .WillRepeatedly(testing::Return(true));
-
-    auto old_provider = std::move(android::bpfprogs::flags::provider_);
-    android::bpfprogs::flags::provider_ = std::move(mock_bpf_flag_provider);
+    android::bpfprogs::flags::use_bpf_wakeup_sources(true);
 
     // Check BPF availability and skip if not supported/loaded on the device
     if (access(BPF_PROG_PATH, R_OK) != 0 || access(BPF_MAP_PATH, R_OK | W_OK) != 0) {
-        android::bpfprogs::flags::provider_ = std::move(old_provider);
+        android::bpfprogs::flags::use_bpf_wakeup_sources(false);
         GTEST_SKIP() << "BPF wakeup sources not supported or loaded on this device";
     }
 
@@ -2338,8 +2320,8 @@ TEST_F(SystemSuspendSameThreadTest, GetKernelWakelockStatsBpfTest) {
     systemSuspend->getStatsList().getWakeLockStats(
         ISuspendControlServiceInternal::WAKE_LOCK_INFO_ALL_FIELDS, &wlStats);
 
-    // Restore provider
-    android::bpfprogs::flags::provider_ = std::move(old_provider);
+    // Restore flag value
+    android::bpfprogs::flags::use_bpf_wakeup_sources(false);
     // The running device must have at least some kernel wakelocks
     EXPECT_GT(wlStats.size(), 0);
 
