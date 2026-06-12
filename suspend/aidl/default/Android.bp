@@ -112,7 +112,7 @@ cc_test {
         "libbpf_minimal",
     ],
     static_libs: [
-        "android.bpfprogs.flags-aconfig-cpp",
+        "android.bpfprogs.flags-aconfig-cpp-test",
         "android.system.suspend-V1-ndk",
         "android.system.suspend.control-V1-cpp",
         "android.system.suspend.control.internal-cpp",
@@ -241,4 +241,10 @@ cc_aconfig_library {
         "//apex_available:platform",
         "com.android.nfcservices",
     ],
+}
+
+cc_aconfig_library {
+    name: "android.bpfprogs.flags-aconfig-cpp-test",
+    aconfig_declarations: "android_bpfprogs_flags",
+    mode: "test",
 }
