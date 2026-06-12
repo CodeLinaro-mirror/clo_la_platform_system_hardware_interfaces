@@ -23,13 +23,6 @@ flag {
 }
 
 flag {
-  name: "extended_suspend_info"
-  namespace: "pixel_power_sw"
-  description: "Collects additional information about suspend state"
-  bug: "447090331"
-}
-
-flag {
   name: "enable_pm_fs_abort"
   namespace: "kernel_memory_management"
   description: "Enables fs_sync abort during suspend"
