@@ -54,7 +54,6 @@ using ::android::base::WriteStringToFd;
 using ::android::base::WriteStringToFile;
 using ::std::string;
 using suspend_service::flags::suspend_backoff_observability;
-using suspend_service::flags::extended_suspend_info;
 using suspend_service::flags::enable_pm_fs_abort;
 
 using ISCSI = ::android::system::suspend::internal::ISuspendControlServiceInternal;
@@ -197,11 +196,9 @@ SystemSuspend::SystemSuspend(unique_fd wakeupCountFd, unique_fd stateFd, unique_
         }
     }
 
-    if (extended_suspend_info()) {
-        mSuspendInfo.breakEvenMillis =
-            std::chrono::round<std::chrono::milliseconds>(kSleepTimeConfig.shortSuspendThreshold)
-                .count();
-    }
+    mSuspendInfo.breakEvenMillis =
+        std::chrono::round<std::chrono::milliseconds>(kSleepTimeConfig.shortSuspendThreshold)
+            .count();
 }
 
 bool SystemSuspend::enableAutosuspend(const sp<IBinder>& token) {
@@ -474,7 +471,7 @@ void SystemSuspend::logKernelWakeLockStats() {
 
 
 /**
- * Updates extended SuspendInfo fields when the extended_suspend_info flag is enabled.
+ * Updates extended SuspendInfo fields.
  *
  * This includes the suspend duration histogram, consecutive bad suspends histogram,
  * and other metrics related to suspend behavior.
@@ -482,10 +479,6 @@ void SystemSuspend::logKernelWakeLockStats() {
 void SystemSuspend::updateExtendedSuspendInfo(bool success, bool badSuspend,
                                               const struct SuspendTime& suspendTime)
     REQUIRES(mSuspendInfoLock) {
-
-    if (!extended_suspend_info()) {
-        return;
-    }
 
     if (success) {
         auto suspendTimeMillis =

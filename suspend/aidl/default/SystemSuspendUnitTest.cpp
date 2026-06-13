@@ -1273,7 +1273,6 @@ class mock_flag_provider_interface : public suspend_service::flags::flag_provide
     MOCK_METHOD(bool, fast_kernel_wakelock_reporting, (), (override));
     MOCK_METHOD(bool, fast_kernel_wakelock_reporting_v2, (), (override));
     MOCK_METHOD(bool, suspend_backoff_observability, (), (override));
-    MOCK_METHOD(bool, extended_suspend_info, (), (override));
     MOCK_METHOD(bool, enable_pm_fs_abort, (), (override));
 };
 
@@ -1533,14 +1532,9 @@ TEST_F(SystemSuspendSameThreadTest, GetSuspendStats) {
     ASSERT_EQ(stats.maxHwSleep, 523986009990);
 }
 
-class SuspendWakeupTest : public ::testing::TestWithParam<bool> {
+class SuspendWakeupTest : public ::testing::Test {
    public:
     virtual void SetUp() override {
-        auto mock_flag_provider = std::make_unique<mock_flag_provider_interface>();
-        ON_CALL(*mock_flag_provider, extended_suspend_info())
-            .WillByDefault(::testing::Return(GetParam()));
-        suspend_service::flags::provider_ = std::move(mock_flag_provider);
-
         Socketpair(SOCK_STREAM, &wakeupCountTestFd, &wakeupCountServiceFd);
         Socketpair(SOCK_STREAM, &stateTestFd, &stateServiceFd);
 
@@ -1660,8 +1654,7 @@ class SuspendWakeupTest : public ::testing::TestWithParam<bool> {
     const int64_t kSuspendOverheadMillis = 20;
 };
 
-TEST_P(SuspendWakeupTest, LongSuspendStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, LongSuspendStat) {
     suspendFor(std::chrono::milliseconds(kLongSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 1);
     SuspendInfo expected;
@@ -1669,15 +1662,12 @@ TEST_P(SuspendWakeupTest, LongSuspendStat) {
     expected.suspendTimeMillis = kLongSuspendMillis;
     expected.suspendOverheadTimeMillis = kSuspendOverheadMillis;
     expected.sleepTimeMillis = kSleepTimeConfig.baseSleepTime.count();
-    if (flagEnabled){
-        expected.suspendDurationMillisBins = {0, 0, 0, 0, 1, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.suspendDurationMillisBins = {0, 0, 0, 0, 1, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, ShortSuspendStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, ShortSuspendStat) {
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 1);
     SuspendInfo expected;
@@ -1687,16 +1677,13 @@ TEST_P(SuspendWakeupTest, ShortSuspendStat) {
     expected.suspendTimeMillis = kShortSuspendMillis;
     expected.suspendOverheadTimeMillis = kSuspendOverheadMillis;
     expected.sleepTimeMillis = kSleepTimeConfig.baseSleepTime.count();
-    if (flagEnabled) {
-        expected.newBadSuspends = 1;
-        expected.suspendDurationMillisBins = {1, 0, 0, 0, 0, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.newBadSuspends = 1;
+    expected.suspendDurationMillisBins = {1, 0, 0, 0, 0, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, ShortSuspendBackoffStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, ShortSuspendBackoffStat) {
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 2);
     SuspendInfo expected;
@@ -1707,16 +1694,13 @@ TEST_P(SuspendWakeupTest, ShortSuspendBackoffStat) {
     expected.suspendOverheadTimeMillis = kSuspendOverheadMillis * 2;
     expected.newBackoffCount = 1;
     expected.sleepTimeMillis = kSleepTimeConfig.baseSleepTime.count() * 2;
-    if (flagEnabled) {
-        expected.newBadSuspends = 1;
-        expected.suspendDurationMillisBins = {2, 0, 0, 0, 0, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.newBadSuspends = 1;
+    expected.suspendDurationMillisBins = {2, 0, 0, 0, 0, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, ShortSuspendBackoffContinueStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, ShortSuspendBackoffContinueStat) {
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 2);
     SuspendInfo expected;
@@ -1727,11 +1711,9 @@ TEST_P(SuspendWakeupTest, ShortSuspendBackoffContinueStat) {
     expected.suspendOverheadTimeMillis = kSuspendOverheadMillis * 2;
     expected.newBackoffCount = 1;
     expected.sleepTimeMillis = kSleepTimeConfig.baseSleepTime.count() * 2;
-    if (flagEnabled) {
-        expected.newBadSuspends = 1;
-        expected.suspendDurationMillisBins = {2, 0, 0, 0, 0, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.newBadSuspends = 1;
+    expected.suspendDurationMillisBins = {2, 0, 0, 0, 0, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
     checkSuspendInfo(expected);
 
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
@@ -1746,15 +1728,12 @@ TEST_P(SuspendWakeupTest, ShortSuspendBackoffContinueStat) {
         std::chrono::round<std::chrono::milliseconds>(kSleepTimeConfig.baseSleepTime *
                                                       kSleepTimeConfig.sleepTimeScaleFactor)
             .count();
-    if (flagEnabled) {
-        expected.suspendDurationMillisBins = {3, 0, 0, 0, 0, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.suspendDurationMillisBins = {3, 0, 0, 0, 0, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, MaxBackoffContinuationStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, MaxBackoffContinuationStat) {
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 6);
 
@@ -1786,18 +1765,15 @@ TEST_P(SuspendWakeupTest, MaxBackoffContinuationStat) {
                                maxBackoff;      // 400ms
 
     expected.backoffContinueCount = 4;
-    if (flagEnabled) {
-        expected.newBadSuspends = 1;
-        expected.maxBackoffContinuations = 2;
-        expected.suspendDurationMillisBins = {6, 0, 0, 0, 0, 0};
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.newBadSuspends = 1;
+    expected.maxBackoffContinuations = 2;
+    expected.suspendDurationMillisBins = {6, 0, 0, 0, 0, 0};
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
 
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, ConsecutiveBadSuspendHistogramStat) {
-    bool flagEnabled = suspend_service::flags::extended_suspend_info();
+TEST_F(SuspendWakeupTest, ConsecutiveBadSuspendHistogramStat) {
     // First sequence: 1 bad suspend, then a good one -> sample of 2
     suspendFor(std::chrono::milliseconds(kShortSuspendMillis),
                std::chrono::milliseconds(kSuspendOverheadMillis), 1);
@@ -1825,17 +1801,15 @@ TEST_P(SuspendWakeupTest, ConsecutiveBadSuspendHistogramStat) {
             .count();
 
     expected.sleepTimeMillis = 4 * baseDelay + firstBackoff;
-    if (flagEnabled) {
-        expected.suspendDurationMillisBins = {3, 0, 0, 0, 2, 0};
-        expected.consecutiveBadSuspendBins = {1, 1, 0, 0, 0};
-        expected.newBadSuspends = 2;
-        expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
-    }
+    expected.suspendDurationMillisBins = {3, 0, 0, 0, 2, 0};
+    expected.consecutiveBadSuspendBins = {1, 1, 0, 0, 0};
+    expected.newBadSuspends = 2;
+    expected.breakEvenMillis = kSleepTimeConfig.shortSuspendThreshold.count();
 
     checkSuspendInfo(expected);
 }
 
-TEST_P(SuspendWakeupTest, GetSingleWakeupReasonStat) {
+TEST_F(SuspendWakeupTest, GetSingleWakeupReasonStat) {
     wakeup("abc");
 
     std::vector<WakeupInfo> wStats;
@@ -1845,7 +1819,7 @@ TEST_P(SuspendWakeupTest, GetSingleWakeupReasonStat) {
     ASSERT_EQ(wStats[0].count, 1);
 }
 
-TEST_P(SuspendWakeupTest, GetChainedWakeupReasonStat) {
+TEST_F(SuspendWakeupTest, GetChainedWakeupReasonStat) {
     wakeup("a\nb");
 
     std::vector<WakeupInfo> wStats;
@@ -1855,7 +1829,7 @@ TEST_P(SuspendWakeupTest, GetChainedWakeupReasonStat) {
     ASSERT_EQ(wStats[0].count, 1);
 }
 
-TEST_P(SuspendWakeupTest, GetMultipleWakeupReasonStats) {
+TEST_F(SuspendWakeupTest, GetMultipleWakeupReasonStats) {
     wakeup("abc");
     wakeup("d\ne");
     wakeup("");
@@ -1875,8 +1849,6 @@ TEST_P(SuspendWakeupTest, GetMultipleWakeupReasonStats) {
     ASSERT_EQ(wStats[3].name, "d;e");
     ASSERT_EQ(wStats[3].count, 1);
 }
-
-INSTANTIATE_TEST_SUITE_P(SuspendWakeupTest, SuspendWakeupTest, ::testing::Bool());
 
 TEST(WakeupListTest, TestEmpty) {
     WakeupList wakeupList(3);
