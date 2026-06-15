@@ -53,7 +53,6 @@ using ::android::base::StringPrintf;
 using ::android::base::WriteStringToFd;
 using ::android::base::WriteStringToFile;
 using ::std::string;
-using suspend_service::flags::suspend_backoff_observability;
 using suspend_service::flags::enable_pm_fs_abort;
 
 using ISCSI = ::android::system::suspend::internal::ISuspendControlServiceInternal;
@@ -607,10 +606,6 @@ void SystemSuspend::updateSleepTime(bool success, const struct SuspendTime& susp
 }
 
 void SystemSuspend::updateSleepStateStats(bool isAcquired) {
-    if (!suspend_backoff_observability()) {
-        return;
-    }
-
     pid_t pid = getpid();
     std::string currentWakelockName = getSleepStateWakelockName(mSleepState);
     std::string totalWakelockName = getSleepStateWakelockName(SuspendSleepState::TOTAL);
