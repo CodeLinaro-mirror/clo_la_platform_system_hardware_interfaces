@@ -1272,7 +1272,6 @@ class mock_flag_provider_interface : public suspend_service::flags::flag_provide
    public:
     MOCK_METHOD(bool, fast_kernel_wakelock_reporting, (), (override));
     MOCK_METHOD(bool, fast_kernel_wakelock_reporting_v2, (), (override));
-    MOCK_METHOD(bool, suspend_backoff_observability, (), (override));
     MOCK_METHOD(bool, enable_pm_fs_abort, (), (override));
 };
 
@@ -1998,14 +1997,9 @@ const char* shortWakelockName = "SuspendControl.ShortSuspendDelay";
 const char* normalWakelockName = "SuspendControl.NormalSuspendDelay";
 const char* failedWakelockName = "SuspendControl.FailedSuspendDelay";
 
-class SystemSuspendDelayTest : public ::testing::TestWithParam<bool> {
+class SystemSuspendDelayTest : public ::testing::Test {
    public:
     virtual void SetUp() override {
-        auto mock_flag_provider = std::make_unique<mock_flag_provider_interface>();
-        ON_CALL(*mock_flag_provider, suspend_backoff_observability())
-            .WillByDefault(::testing::Return(GetParam()));
-        suspend_service::flags::provider_ = std::move(mock_flag_provider);
-
         Socketpair(SOCK_STREAM, &wakeupCountTestFd, &wakeupCountServiceFd);
 
         suspendControl = new SuspendControlService();
@@ -2030,7 +2024,15 @@ class SystemSuspendDelayTest : public ::testing::TestWithParam<bool> {
         ASSERT_EQ(enabled, true) << "failed to start autosuspend";
     }
 
-    virtual void TearDown() override { systemSuspend->disableAutosuspend(); }
+    virtual void TearDown() override {
+        unblockSystemSuspendFromWakeupCount();
+        systemSuspend->disableAutosuspend();
+    }
+
+    void unblockSystemSuspendFromWakeupCount() {
+        std::string wakeupCount = std::to_string(rand());
+        ASSERT_TRUE(WriteStringToFd(wakeupCount, wakeupCountTestFd));
+    }
 
     virtual unique_fd getStateFd() {
         Socketpair(SOCK_STREAM, &stateTestFd, &stateServiceFd);
@@ -2137,44 +2139,24 @@ class SystemSuspendDelayFailedTest : public SystemSuspendDelayTest {
     unique_fd getStateFd() override { return unique_fd(-1); }
 
     void checkLoop() override {
-        // Mock value for /sys/power/wakeup_count.
-        std::string wakeupCount = std::to_string(rand());
-        ASSERT_TRUE(WriteStringToFd(wakeupCount, wakeupCountTestFd));
+        unblockSystemSuspendFromWakeupCount();
     }
 };
 
-INSTANTIATE_TEST_SUITE_P(SystemSuspendDelayTest, SystemSuspendDelayTest, ::testing::Bool());
-
-INSTANTIATE_TEST_SUITE_P(SystemSuspendDelayFailedTest, SystemSuspendDelayFailedTest,
-                         ::testing::Bool());
-
-TEST_P(SystemSuspendDelayFailedTest, SuspendFailedDelayTest) {
-    bool flagEnabled = GetParam();
-    bool actualFlagState = suspend_service::flags::suspend_backoff_observability();
-
-    if (flagEnabled != actualFlagState) {
-        GTEST_SKIP() << "Skipping test for intended flag state " << flagEnabled
-                     << " because the actual flag state on this target is " << actualFlagState
-                     << " and cannot be overridden.";
-        return;
-    }
-
+TEST_F(SystemSuspendDelayFailedTest, SuspendFailedDelayTest) {
     auto backoffDelayDuration =
-        flagEnabled ? std::chrono::round<std::chrono::milliseconds>(
-                          kSleepTimeConfig.baseSleepTime * kSleepTimeConfig.sleepTimeScaleFactor)
-                    : 0ms;
+        std::chrono::round<std::chrono::milliseconds>(
+            kSleepTimeConfig.baseSleepTime * kSleepTimeConfig.sleepTimeScaleFactor);
 
     waitForNrActiveHolders(totalWakelockName, 0, 200ms);
     auto startTotalTime = findWakelockTimeByName(totalWakelockName);
     auto startFailedTime = findWakelockTimeByName(failedWakelockName);
 
     suspendFor(100ms);
-    if (flagEnabled) {
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
-                << "Timeout waiting for suspend delay wakelock to be active";
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
-                << "Timeout waiting for suspend delay wakelock to be inactive";
-    }
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
+            << "Timeout waiting for suspend delay wakelock to be active";
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
+            << "Timeout waiting for suspend delay wakelock to be inactive";
 
     auto endTotalTime = findWakelockTimeByName(totalWakelockName);
     auto endShortTime = findWakelockTimeByName(failedWakelockName);
@@ -2188,32 +2170,19 @@ TEST_P(SystemSuspendDelayFailedTest, SuspendFailedDelayTest) {
     EXPECT_LT(failedTimeHeld, backoffDelayDuration.count() + 15) << "Wakelock held for too long";
 }
 
-TEST_P(SystemSuspendDelayTest, SuspendNormalDelayTest) {
-    bool flagEnabled = GetParam();
-    bool actualFlagState = suspend_service::flags::suspend_backoff_observability();
-
-    if (flagEnabled != actualFlagState) {
-        GTEST_SKIP() << "Skipping test for intended flag state " << flagEnabled
-                     << " because the actual flag state on this target is " << actualFlagState
-                     << " and cannot be overridden.";
-        return;
-    }
-
+TEST_F(SystemSuspendDelayTest, SuspendNormalDelayTest) {
     auto backoffDelayDuration =
-        flagEnabled ? std::chrono::round<std::chrono::milliseconds>(kSleepTimeConfig.baseSleepTime)
-                    : 0ms;
+        std::chrono::round<std::chrono::milliseconds>(kSleepTimeConfig.baseSleepTime);
 
     waitForNrActiveHolders(totalWakelockName, 0, 200ms);
     auto startTotalTime = findWakelockTimeByName(totalWakelockName);
     auto startNormalTime = findWakelockTimeByName(normalWakelockName);
 
     suspendFor(100ms);
-    if (flagEnabled) {
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
-                << "Timeout waiting for suspend delay wakelock to be active";
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
-                << "Timeout waiting for suspend delay wakelock to be inactive";
-    }
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
+            << "Timeout waiting for suspend delay wakelock to be active";
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
+            << "Timeout waiting for suspend delay wakelock to be inactive";
 
     auto endTotalTime = findWakelockTimeByName(totalWakelockName);
     auto endNormalTime = findWakelockTimeByName(normalWakelockName);
@@ -2229,33 +2198,20 @@ TEST_P(SystemSuspendDelayTest, SuspendNormalDelayTest) {
     suspendFor(100ms);
 }
 
-TEST_P(SystemSuspendDelayTest, SuspendShortDelayTest) {
-    bool flagEnabled = GetParam();
-    bool actualFlagState = suspend_service::flags::suspend_backoff_observability();
-
-    if (flagEnabled != actualFlagState) {
-        GTEST_SKIP() << "Skipping test for intended flag state " << flagEnabled
-                     << " because the actual flag state on this target is " << actualFlagState
-                     << " and cannot be overridden.";
-        return;
-    }
-
+TEST_F(SystemSuspendDelayTest, SuspendShortDelayTest) {
     auto backoffDelayDuration =
-        flagEnabled ? std::chrono::round<std::chrono::milliseconds>(
-                          kSleepTimeConfig.baseSleepTime * kSleepTimeConfig.sleepTimeScaleFactor)
-                    : 0ms;
+        std::chrono::round<std::chrono::milliseconds>(
+            kSleepTimeConfig.baseSleepTime * kSleepTimeConfig.sleepTimeScaleFactor);
 
     waitForNrActiveHolders(totalWakelockName, 0, 200ms);
     auto startTotalTime = findWakelockTimeByName(totalWakelockName);
     auto startShortTime = findWakelockTimeByName(shortWakelockName);
 
     suspendFor(10ms);
-    if (flagEnabled) {
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
-                << "Timeout waiting for suspend delay wakelock to be active";
-        EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
-                << "Timeout waiting for suspend delay wakelock to be inactive";
-    }
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 1))
+            << "Timeout waiting for suspend delay wakelock to be active";
+    EXPECT_TRUE(waitForNrActiveHolders(totalWakelockName, 0, 200ms))
+            << "Timeout waiting for suspend delay wakelock to be inactive";
 
     auto endTotalTime = findWakelockTimeByName(totalWakelockName);
     auto endShortTime = findWakelockTimeByName(shortWakelockName);

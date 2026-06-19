@@ -16,13 +16,6 @@ flag {
 }
 
 flag {
-  name: "suspend_backoff_observability"
-  namespace: "pixel_power_sw"
-  description: "Adds wakelocks to observe when suspend sleep delays are occurring"
-  bug: "431123280"
-}
-
-flag {
   name: "enable_pm_fs_abort"
   namespace: "kernel_memory_management"
   description: "Enables fs_sync abort during suspend"
