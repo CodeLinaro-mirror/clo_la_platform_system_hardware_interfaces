@@ -49,6 +49,22 @@ namespace {
 
 constexpr int64_t NS_PER_MS = 1000000LL;
 
+static std::string sanitizeUtf8(const std::string& str) {
+    std::string sanitized = str;
+    bool modified = false;
+    for (char& c : sanitized) {
+        if (static_cast<unsigned char>(c) >= 0x80) {
+            c = '?';
+            modified = true;
+        }
+    }
+    if (modified) {
+        LOG(WARNING) << "Sanitized non-UTF8 characters in wakelock name: " << str << " -> "
+                     << sanitized;
+    }
+    return sanitized;
+}
+
 static int consume_ws_callback(void *ctx, void *data, size_t data_size) {
     auto* aidl_return = static_cast<std::vector<WakeLockInfo>*>(ctx);
     auto* event = static_cast<wakeup_event_t*>(data);
@@ -56,7 +72,7 @@ static int consume_ws_callback(void *ctx, void *data, size_t data_size) {
     if (data_size < sizeof(wakeup_event_t)) return 1;
 
     WakeLockInfo info;
-    info.name = std::string(event->name);
+    info.name = sanitizeUtf8(event->name);
     info.activeCount = event->active_count;
     info.lastChange = event->last_time_ns / NS_PER_MS;
     info.maxTime = event->max_time_ns / NS_PER_MS;
