@@ -44,6 +44,7 @@ aidl_interface {
 
 aidl_interface {
     name: "android.system.suspend",
+    host_supported: true,
     vendor_available: true,
     stability: "vintf",
     srcs: [
@@ -72,6 +73,10 @@ aidl_interface {
                 "com.android.uwb",
             ],
             min_sdk_version: "33",
+            gen_mockall: true,
+            additional_rustlibs: [
+                "libmockall",
+            ],
         },
     },
     frozen: true,
