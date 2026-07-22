@@ -336,26 +336,25 @@ status_t SuspendControlServiceInternal::dump(int fd, const Vector<String16>& arg
     };
     int opts = 0;
 
-    if (args.empty()) {
-        opts = OPT_ALL;
-    } else {
-        for (const auto& arg : args) {
-            if (arg == String16("--wakelocks")) {
-                opts |= OPT_WAKELOCKS;
-            } else if (arg == String16("--wakeups")) {
-                opts |= OPT_WAKEUPS;
-            } else if (arg == String16("--kernel_suspends")) {
-                opts |= OPT_KERNEL_SUSPENDS;
-            } else if (arg == String16("--suspend_controls")) {
-                opts |= OPT_SUSPEND_CONTROLS;
-            } else if (arg == String16("-a") || arg == String16("--all")) {
-                opts = OPT_ALL;
-            } else if (arg == String16("-h") || arg == String16("--help")) {
-                std::string usage = dumpUsage();
-                dprintf(fd, "%s\n", usage.c_str());
-                return OK;
-            }
+    for (const auto& arg : args) {
+        if (arg == String16("--wakelocks")) {
+            opts |= OPT_WAKELOCKS;
+        } else if (arg == String16("--wakeups")) {
+            opts |= OPT_WAKEUPS;
+        } else if (arg == String16("--kernel_suspends")) {
+            opts |= OPT_KERNEL_SUSPENDS;
+        } else if (arg == String16("--suspend_controls")) {
+            opts |= OPT_SUSPEND_CONTROLS;
+        } else if (arg == String16("-a") || arg == String16("--all")) {
+            opts = OPT_ALL;
+        } else if (arg == String16("-h") || arg == String16("--help")) {
+            std::string usage = dumpUsage();
+            dprintf(fd, "%s\n", usage.c_str());
+            return OK;
         }
+    }
+    if (opts == 0) {
+        opts = OPT_ALL;
     }
 
     if (opts & OPT_WAKELOCKS) {
